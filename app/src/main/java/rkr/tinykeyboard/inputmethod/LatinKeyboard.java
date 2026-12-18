@@ -25,6 +25,7 @@ import android.view.inputmethod.EditorInfo;
 public class LatinKeyboard extends Keyboard {
 
     public static final int KEYCODE_LANGUAGE_SWITCH = -101;
+    public static final int KEYCODE_ARABIC_TOGGLE = -102;
 
     private Key mEnterKey;
     private Key mSpaceKey;
