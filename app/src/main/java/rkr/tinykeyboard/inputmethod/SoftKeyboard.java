@@ -31,6 +31,7 @@ import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
+import android.view.inputmethod.InputMethodSubtype;
 
 public class SoftKeyboard extends InputMethodService
         implements KeyboardView.OnKeyboardActionListener {
@@ -46,6 +47,9 @@ public class SoftKeyboard extends InputMethodService
     private LatinKeyboard mSymbolsKeyboard;
     private LatinKeyboard mSymbolsShiftedKeyboard;
     private LatinKeyboard mQwertyKeyboard;
+    private LatinKeyboard mArabicKeyboard;
+    private boolean mArabic;
+    private int mImeOptions;
     
     private LatinKeyboard mCurKeyboard;
 
@@ -81,6 +85,7 @@ public class SoftKeyboard extends InputMethodService
             mLastDisplayWidth = displayWidth;
         }
         mQwertyKeyboard = new LatinKeyboard(displayContext, R.xml.qwerty);
+        mArabicKeyboard = new LatinKeyboard(displayContext, R.xml.qwerty_ar);
         mSymbolsKeyboard = new LatinKeyboard(displayContext, R.xml.symbols);
         mSymbolsShiftedKeyboard = new LatinKeyboard(displayContext, R.xml.symbols_shift);
     }
@@ -97,7 +102,7 @@ public class SoftKeyboard extends InputMethodService
                 return WindowInsets.CONSUMED;
             });
         }
-        setLatinKeyboard(mQwertyKeyboard);
+        setLatinKeyboard(letters());
         return mInputView;
     }
 
@@ -113,6 +118,11 @@ public class SoftKeyboard extends InputMethodService
         return true;
     }
 
+    // Currently selected letters keyboard (Arabic or Latin)
+    private LatinKeyboard letters() {
+        return mArabic ? mArabicKeyboard : mQwertyKeyboard;
+    }
+
     private void setLatinKeyboard(LatinKeyboard nextKeyboard) {
         if (Build.VERSION.SDK_INT > Build.VERSION_CODES.KITKAT) {
             final boolean shouldSupportLanguageSwitchKey = mInputMethodManager.shouldOfferSwitchingToNextInputMethod(getToken());
@@ -123,6 +133,7 @@ public class SoftKeyboard extends InputMethodService
 
     @Override public void onStartInput(EditorInfo attribute, boolean restarting) {
         super.onStartInput(attribute, restarting);
+        mImeOptions = attribute.imeOptions;
         
         // We are now going to initialize our state based on the type of
         // text being edited.
@@ -138,7 +149,7 @@ public class SoftKeyboard extends InputMethodService
             default:
                 // For all unknown input types, default to the alphabetic
                 // keyboard with no special features.
-                mCurKeyboard = mQwertyKeyboard;
+                mCurKeyboard = letters();
                 updateShiftKeyState(attribute);
         }
         
@@ -150,7 +161,7 @@ public class SoftKeyboard extends InputMethodService
     @Override public void onFinishInput() {
         super.onFinishInput();
         
-        mCurKeyboard = mQwertyKeyboard;
+        mCurKeyboard = letters();
         if (mInputView != null) {
             mInputView.closing();
         }
@@ -189,10 +200,12 @@ public class SoftKeyboard extends InputMethodService
             handleShift();
         } else if (primaryCode == LatinKeyboard.KEYCODE_LANGUAGE_SWITCH) {
             handleLanguageSwitch();
+        } else if (primaryCode == LatinKeyboard.KEYCODE_ARABIC_TOGGLE) {
+            handleArabicToggle();
         } else if (primaryCode == Keyboard.KEYCODE_MODE_CHANGE && mInputView != null) {
             Keyboard current = mInputView.getKeyboard();
             if (current == mSymbolsKeyboard || current == mSymbolsShiftedKeyboard) {
-                setLatinKeyboard(mQwertyKeyboard);
+                setLatinKeyboard(letters());
             } else {
                 setLatinKeyboard(mSymbolsKeyboard);
                 mSymbolsKeyboard.setShifted(false);
@@ -256,6 +269,35 @@ public class SoftKeyboard extends InputMethodService
     private void handleLanguageSwitch() {
         if (Build.VERSION.SDK_INT > Build.VERSION_CODES.ICE_CREAM_SANDWICH_MR1) {
             mInputMethodManager.switchToNextInputMethod(getToken(), false /* onlyCurrentIme */);
+        }
+    }
+
+    // Switch between the Latin and Arabic letters keyboards
+    private void handleArabicToggle() {
+        mArabic = !mArabic;
+        showLetters();
+    }
+
+    private void showLetters() {
+        if (mInputView == null) {
+            return;
+        }
+        LatinKeyboard next = letters();
+        next.setImeOptions(getResources(), mImeOptions);
+        setLatinKeyboard(next);
+        mCurKeyboard = next;
+    }
+
+    @Override
+    public void onCurrentInputMethodSubtypeChanged(InputMethodSubtype subtype) {
+        super.onCurrentInputMethodSubtypeChanged(subtype);
+        boolean arabic = subtype != null && subtype.getLocale().startsWith("ar");
+        if (arabic != mArabic) {
+            mArabic = arabic;
+            if (mInputView != null && mInputView.getKeyboard() != mSymbolsKeyboard
+                    && mInputView.getKeyboard() != mSymbolsShiftedKeyboard) {
+                showLetters();
+            }
         }
     }
 
