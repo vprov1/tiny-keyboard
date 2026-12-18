@@ -23,5 +23,6 @@
     <dimen name="key_width">10%p</dimen>
     <dimen name="key_width_action">15%p</dimen>
     <dimen name="key_width_space">40%p</dimen>
+    <dimen name="key_width_space_lang">30%p</dimen>
     <dimen name="key_text_size">18dp</dimen>
 </resources>
